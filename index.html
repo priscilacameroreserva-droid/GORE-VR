@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>GORE VR — Prototype</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050607;color:#eee;font-family:Arial,sans-serif}
+#game{position:fixed;inset:0}#hud{position:fixed;z-index:5;inset:0;pointer-events:none}
+#panel{pointer-events:auto;position:absolute;left:12px;top:12px;max-width:290px;padding:13px;background:#090d0de8;border:1px solid #3d5555;border-radius:12px}
+h1{margin:0 0 5px;color:#d9eeee;letter-spacing:5px;font-size:25px}p{font-size:12px;line-height:1.4;color:#b7c4c4;margin:5px 0 10px}
+button{border:1px solid #587878;background:#122020;color:#efffff;padding:10px 12px;border-radius:8px;margin:3px 3px 3px 0;font-weight:bold}
+#status{font-size:11px;color:#9fe0cf;margin-top:7px}#hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);padding:8px 12px;background:#080b0bc9;border-radius:20px;color:#d7e5e5;font-size:12px;white-space:nowrap}
+#cam{position:fixed;width:2px;height:2px;opacity:.01;left:-10px;bottom:0}.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="game"></div><video id="cam" autoplay playsinline muted></video>
+<div id="hud"><div id="panel"><h1>GORE</h1>
+<p>Protótipo VR para VR Box. Visão estereoscópica, giroscópio e rastreamento experimental das mãos pela câmera traseira.</p>
+<button id="start">INICIAR</button><button id="vr">DUAS LENTES</button><button id="hands">ATIVAR HAND TRACKING</button>
+<div id="status">Aguardando início.</div></div>
+<div id="hint">Mostre as mãos à câmera • dois dedos = andar • mão aberta = parar</div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script>
+(() => {
+const host=document.getElementById('game'),video=document.getElementById('cam'),status=document.getElementById('status');
+let renderer,scene,camera,stereo=false,handOn=false,moving=false,hands,yaw=0,pitch=0,lastAlpha=null,lastBeta=null,lastGamma=null;
+const clock=new THREE.Clock(),setStatus=t=>status.textContent=t;
+scene=new THREE.Scene();scene.background=new THREE.Color(0x080b0d);scene.fog=new THREE.Fog(0x080b0d,8,34);
+camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,100);camera.position.set(0,1.65,5);
+renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9bbbbb,0x161010,1.4));
+const red=new THREE.PointLight(0x9b1822,22,18);red.position.set(0,3,-4);scene.add(red);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({color:0x171b1c,roughness:.95}));floor.rotation.x=-Math.PI/2;floor.position.y=0;scene.add(floor);
+const grid=new THREE.GridHelper(60,60,0x354141,0x202929);grid.position.y=.012;scene.add(grid);
+const dummy=new THREE.Group();dummy.position.set(0,0,-5);scene.add(dummy);const mat=new THREE.MeshStandardMaterial({color:0x596365,roughness:.85});
+function ball(x,y,z,sx,sy,sz){const m=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);dummy.add(m);return m}
+ball(0,1.55,0,.34,.48,.24);ball(0,2.2,0,.25,.28,.23);ball(-.43,1.58,0,.15,.42,.15);ball(.43,1.58,0,.15,.42,.15);ball(-.18,.75,0,.17,.48,.18);ball(.18,.75,0,.17,.48,.18);
+const eyeMat=new THREE.MeshBasicMaterial({color:0xd54b52});for(const x of [-.09,.09]){const e=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),eyeMat);e.position.set(x,2.23,-.205);dummy.add(e)}
+const drops=new THREE.Group();scene.add(drops);for(let i=0;i<55;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.025+Math.random()*.035,7,6),new THREE.MeshBasicMaterial({color:0x8f1722,transparent:true,opacity:.5}));d.position.set((Math.random()-.5)*8,Math.random()*3,(Math.random()-.5)*12-3);drops.add(d)}
+const handMeshes=[];for(let h=0;h<2;h++){const group=new THREE.Group();scene.add(group);const palm=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),new THREE.MeshStandardMaterial({color:0x9fc7c1,emissive:0x173b37}));group.add(palm);for(let i=0;i<5;i++){const f=new THREE.Mesh(new THREE.CylinderGeometry(.018,.025,.16,8),palm.material);f.position.set((i-2)*.045,.12,0);group.add(f)}handMeshes.push(group)}
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);
+async function requestGyro(){try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('Permissão do giroscópio negada')}
+addEventListener('deviceorientation',e=>{if(e.alpha==null)return;const a=THREE.MathUtils.degToRad(e.alpha),b=THREE.MathUtils.degToRad(e.beta||0);if(lastAlpha===null){lastAlpha=a;lastBeta=b;return}yaw+=(a-lastAlpha);pitch+=(b-lastBeta)*.35;lastAlpha=a;lastBeta=b;pitch=THREE.MathUtils.clamp(pitch,-1.1,1.1)},true);setStatus('Giroscópio ativado.')}catch(e){setStatus('Giroscópio indisponível: '+e.message)}}
+document.getElementById('start').onclick=async()=>{await requestGyro();document.getElementById('panel').classList.add('hidden')};
+document.getElementById('vr').onclick=()=>{stereo=!stereo;setStatus(stereo?'Modo duas lentes ligado. Coloque o celular na horizontal.':'Visão normal.')};
+document.getElementById('hands').onclick=async()=>{try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Câmera indisponível neste navegador.');
+const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},audio:false});video.srcObject=stream;await video.play();
+hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands/'+f});hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.65,minTrackingConfidence:.6});hands.onResults(onHands);handOn=true;setStatus('Câmera traseira ativa. Ilumine bem as mãos.');
+const loop=async()=>{if(handOn){if(video.readyState>=2)await hands.send({image:video});requestAnimationFrame(loop)}};loop()}catch(e){setStatus('Não foi possível iniciar o tracking: '+e.message)}};
+function onHands(res){const list=res.multiHandLandmarks||[];moving=false;list.forEach((lm,i)=>{const index=lm[8].y<lm[6].y,middle=lm[12].y<lm[10].y,ring=lm[16].y<lm[14].y,pinky=lm[20].y<lm[18].y;const two=index&&middle&&!ring&&!pinky,open=index&&middle&&ring&&pinky;if(two)moving=true;
+if(i<2){handMeshes[i].visible=true;const p=lm[0];handMeshes[i].position.set((.5-p.x)*3,1.45+(.5-p.y)*2,-1.4)}if(open)moving=false});
+for(let i=list.length;i<2;i++)handMeshes[i].visible=false;setStatus(list.length?(moving?'Gesto de dois dedos: andando.':'Mãos detectadas.'):'Procurando mãos...')}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);camera.rotation.order='YXZ';camera.rotation.y=-yaw;camera.rotation.x=-pitch;if(moving){camera.position.x+=Math.sin(camera.rotation.y)*dt*1.3;camera.position.z-=Math.cos(camera.rotation.y)*dt*1.3}
+if(stereo){const w=Math.floor(renderer.domElement.width/2),h=renderer.domElement.height;renderer.setScissorTest(true);renderer.setScissor(0,0,w,h);renderer.setViewport(0,0,w,h);camera.aspect=w/h;camera.position.x-=.032;camera.updateProjectionMatrix();renderer.render(scene,camera);camera.position.x+=.064;renderer.setScissor(w,0,w,h);renderer.setViewport(w,0,w,h);renderer.render(scene,camera);camera.position.x-=.032;camera.aspect=renderer.domElement.width/renderer.domElement.height;camera.updateProjectionMatrix();renderer.setScissorTest(false)}else{renderer.setViewport(0,0,renderer.domElement.width,renderer.domElement.height);renderer.render(scene,camera)}}animate();
+})();
+</script>
+</body></html>
