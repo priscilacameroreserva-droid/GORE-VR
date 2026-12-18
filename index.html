@@ -11,14 +11,14 @@ h1{margin:0;color:#dceeee;letter-spacing:8px;font-size:38px}p{font-size:13px;lin
 button{border:1px solid #668487;background:#142426;color:#fff;padding:13px 16px;border-radius:10px;margin:5px;font-weight:bold}
 #start{width:90%;font-size:18px;background:#5a151b;border-color:#a3424a}
 #status{font-size:11px;color:#9fd5c9;min-height:16px;margin-top:9px}
-#hint{position:fixed;z-index:3;bottom:10px;left:50%;transform:translateX(-50%);font-size:11px;background:#050909bd;padding:7px 12px;border-radius:20px;white-space:nowrap}
+#trackingBtn{position:fixed;z-index:8;right:12px;top:12px;background:#142426;border:1px solid #668487;color:white;border-radius:9px;padding:10px;font-weight:bold}#hint{position:fixed;z-index:3;bottom:10px;left:50%;transform:translateX(-50%);font-size:11px;background:#050909bd;padding:7px 12px;border-radius:20px;white-space:nowrap}
 #cam{position:fixed;width:2px;height:2px;left:-5px;opacity:.01}
 .hidden{display:none!important}
 @media(orientation:portrait){#stage{transform:rotate(90deg);width:100vh;height:100vw;inset:auto;left:50%;top:50%;translate:-50% -50%}.lens{width:min(47vw,76vh);height:min(47vw,76vh)}}
 </style></head><body>
 <div id="stage"><div class="lens" id="leftEye"></div><div class="lens" id="rightEye"></div></div>
 <div id="menu"><div id="panel"><h1>GORE</h1><p>Protótipo VR para VR Box. Coloque o celular na horizontal e ajuste as lentes diante dos olhos.</p><button id="start">INICIAR</button><br><button id="hands">ATIVAR HAND TRACKING</button><div id="status">Aguardando início.</div></div></div>
-<div id="hint" class="hidden">Feche a mão para agarrar • puxe para esticar • abra para soltar</div><video id="cam" autoplay playsinline muted></video>
+<button id="trackingBtn" class="hidden">LIGAR MÃOS</button><div id="hint" class="hidden">Feche a mão para agarrar • puxe para esticar • abra para soltar</div><video id="cam" autoplay playsinline muted></video>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
 <script>
 (()=>{
@@ -51,7 +51,7 @@ function blood(origin,amount=14){for(let i=0;i<amount;i++){const d=new THREE.Mes
 let yaw=0,pitch=0,prevA=null,prevB=null,handTracker=null,tracking=false,grabbed=null,grabStart=null,grabBase=1;
 function orient(e){if(e.alpha==null)return;const a=THREE.MathUtils.degToRad(e.alpha),b=THREE.MathUtils.degToRad(e.beta||0);if(prevA!==null){yaw+=(a-prevA);pitch=THREE.MathUtils.clamp(pitch+(b-prevB)*.35,-.8,.8)}prevA=a;prevB=b}
 async function gyro(){try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('Permissão negada')}addEventListener('deviceorientation',orient,true)}catch(e){status.textContent='Giroscópio: '+e.message}}
-document.getElementById('start').onclick=async()=>{await gyro();document.getElementById('menu').classList.add('hidden');document.getElementById('hint').classList.remove('hidden')};
+document.getElementById('start').onclick=async()=>{await gyro();document.getElementById('menu').classList.add('hidden');document.getElementById('hint').classList.remove('hidden');document.getElementById('trackingBtn').classList.remove('hidden')};
 function fist(lm){let folded=0;[[8,6],[12,10],[16,14],[20,18]].forEach(([tip,pip])=>{if(lm[tip].y>lm[pip].y)folded++});return folded>=3}
 function handWorld(lm){return new THREE.Vector3((.5-lm[9].x)*2.1,1.55+(.5-lm[9].y)*2.0,-2.0)}
 function onResults(res){const list=res.multiHandLandmarks||[];if(!list.length){grabbed=null;return}
@@ -60,7 +60,7 @@ if(closed&&!grabbed){let best=null,dist=1.2;parts.forEach(part=>{const wp=part.g
 if(grabbed&&closed){const delta=p.y-grabStart.y;grabbed.scale.y=THREE.MathUtils.clamp(grabBase+delta*2.4,.45,3.8);grabbed.position.y+=delta*.45;if(Math.abs(delta)>.035)blood(grabbed.getWorldPosition(new THREE.Vector3()),3)}
 if(!closed&&grabbed){blood(grabbed.getWorldPosition(new THREE.Vector3()),24);status.textContent='Soltou '+grabbed.name;grabbed=null}
 if(!grabbed)status.textContent='Mão detectada. Feche a mão perto do boneco para agarrar.'}
-document.getElementById('hands').onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},audio:false});video.srcObject=stream;await video.play();handTracker=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands/'+f});handTracker.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.65,minTrackingConfidence:.65});handTracker.onResults(onResults);tracking=true;status.textContent='Câmera traseira ligada. Mantenha as mãos visíveis e bem iluminadas.';const loop=async()=>{if(tracking){if(video.readyState>=2)await handTracker.send({image:video});requestAnimationFrame(loop)}};loop()}catch(e){status.textContent='Falha ao abrir câmera: '+e.message}};
+document.getElementById('trackingBtn').onclick=()=>document.getElementById('hands').click();document.getElementById('hands').onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},audio:false});video.srcObject=stream;await video.play();handTracker=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands/'+f});handTracker.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.65,minTrackingConfidence:.65});handTracker.onResults(onResults);tracking=true;status.textContent='Câmera traseira ligada. Mantenha as mãos visíveis e bem iluminadas.';const loop=async()=>{if(tracking){if(video.readyState>=2)await handTracker.send({image:video});requestAnimationFrame(loop)}};loop()}catch(e){status.textContent='Falha ao abrir câmera: '+e.message}};
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
 cameraL.rotation.order=cameraR.rotation.order='YXZ';cameraL.rotation.y=cameraR.rotation.y=-yaw;cameraL.rotation.x=cameraR.rotation.x=-pitch;
 drops.children.forEach(d=>{d.position.addScaledVector(d.userData.v,dt);d.userData.v.y-=2.8*dt;d.userData.life-=dt;if(d.userData.life<=0)d.visible=false});
