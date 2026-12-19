@@ -11,12 +11,12 @@ h1{letter-spacing:9px;font-size:38px;margin:0}p{font-size:13px;line-height:1.5;c
 @media(orientation:portrait){#stage{width:100vh;height:100vw;left:50%;top:50%;inset:auto;position:fixed;transform:translate(-50%,-50%) rotate(90deg)}}
 </style></head><body>
 <div id="stage"><div class="lens" id="eyeL"></div><div class="lens" id="eyeR"></div><div id="normalView"></div></div>
-<div id="menu"><div id="panel"><h1>GORE</h1><p>VR Box • duas lentes independentes • giroscópio 3D • mãos pela câmera traseira</p><button id="bootFullscreen">TELA CHEIA</button><br><button id="start">ENTRAR NO JOGO</button><br><button id="hands">ATIVAR HAND TRACKING</button><div id="status">Toque em iniciar e permita os sensores.</div></div></div>
-<button id="fullscreenBtn" class="hidden">TELA CHEIA / LENTES</button><button id="trackingBtn" class="hidden">LIGAR MÃOS</button><div id="hint" class="hidden">Junte indicador e médio: andar • feche o punho: agarrar • puxe: remover membro</div><video id="cam" autoplay playsinline muted></video>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<div id="menu"><div id="panel"><h1>GORE</h1><p>VR Box • duas lentes independentes • giroscópio 3D • controle remoto pelo celular</p><button id="bootFullscreen">TELA CHEIA</button><br><button id="start">ENTRAR NO JOGO</button><br><div id="pairing" style="margin:14px auto;padding:12px;border:1px solid #52696b;border-radius:12px;background:#101b1d"><b>CHAVE PARA CONECTAR O CONTROLE</b><div id="pairKey" style="font-size:34px;letter-spacing:8px;color:#43e7ff;font-weight:900;margin:8px">------</div><small>Digite esta chave no aplicativo CONTROLE-GORE-VR. Os dois celulares precisam de internet.</small></div><div id="status">Toque em iniciar e permita os sensores.</div></div></div>
+<button id="fullscreenBtn" class="hidden">TELA CHEIA / LENTES</button>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (()=>{
-const $=id=>document.getElementById(id),status=$('status'),video=$('cam');
+const $=id=>document.getElementById(id),status=$('status');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x090d0f);scene.fog=new THREE.Fog(0x090d0f,7,24);
 scene.add(new THREE.HemisphereLight(0xb9d2d2,0x261416,1.7));
 const key=new THREE.DirectionalLight(0xffe8d8,2.5);key.position.set(-3,6,4);scene.add(key);
@@ -87,46 +87,43 @@ floorPool(-.25,-2.2,.95,.65);floorPool(.52,-2.85,.72,.48);floorPool(-.8,-1.65,.4
 function bodyStain(x,y,z,s){const m=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),stainMat);m.position.set(x,y,z);m.scale.set(s,s*.72,.012);body.add(m)}
 bodyStain(-.22,1.55,-.205,.16);bodyStain(.19,1.28,-.19,.12);bodyStain(.55,1.18,-.04,.10);bodyStain(-.57,1.15,-.02,.09);
 function spray(pos,n=14){for(let i=0;i<n;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.012+Math.random()*.028,8,7),bloodMat);d.position.copy(pos);d.userData.v=new THREE.Vector3((Math.random()-.5)*2.6,Math.random()*2.6,(Math.random()-.5)*1.8);d.userData.life=1.4+Math.random()*1.2;drops.add(d)}}
-let tracker=null,tracking=false,grip=null,gripLast=null,gripOrigin=null,gyroOn=false,walkGesture=false;
+let gyroOn=false,remotePeer=null,remoteConn=null,remoteMove='stop';
 const q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),q0=new THREE.Quaternion(),sensorQ=new THREE.Quaternion(),euler=new THREE.Euler(),zee=new THREE.Vector3(0,0,1);
 function screenAngle(){return (screen.orientation&&screen.orientation.angle||window.orientation||0)*Math.PI/180}
 function deviceOrientation(e){if(e.alpha==null||e.beta==null||e.gamma==null)return;euler.set(THREE.MathUtils.degToRad(e.beta),THREE.MathUtils.degToRad(e.alpha),-THREE.MathUtils.degToRad(e.gamma),'YXZ');sensorQ.setFromEuler(euler);q0.setFromAxisAngle(zee,-screenAngle());rig.quaternion.copy(sensorQ).multiply(q1).multiply(q0)}
 async function requestFullscreen(){try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen()}catch(e){status.textContent='O navegador não liberou a tela cheia; tente novamente pelo botão.'}}
 $('bootFullscreen').onclick=requestFullscreen;
 async function enableGyro(){try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('Permissão do giroscópio negada')}addEventListener('deviceorientation',deviceOrientation,true);gyroOn=true;status.textContent='Giroscópio 3D conectado. Mova a cabeça devagar.'}catch(e){status.textContent='Giroscópio não liberado: '+e.message}}
-$('start').onclick=async()=>{await requestFullscreen();await enableGyro();$('menu').classList.add('hidden');$('hint').classList.remove('hidden');$('trackingBtn').classList.remove('hidden');$('fullscreenBtn').classList.remove('hidden');resize()};
-function twoFingersTogether(lm){const dx=lm[8].x-lm[12].x,dy=lm[8].y-lm[12].y;return Math.hypot(dx,dy)<.075&&lm[8].y<lm[6].y&&lm[12].y<lm[10].y}
-function closedFist(lm){let n=0;[[8,6],[12,10],[16,14],[20,18]].forEach(([a,b])=>{if(lm[a].y>lm[b].y)n++});return n>=3}
-const jointMatHand=new THREE.MeshStandardMaterial({color:0xc99a82,roughness:.72}),boneMatHand=new THREE.MeshStandardMaterial({color:0xb98772,roughness:.75});
-const handViz=[];
-const handLinks=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-for(let h=0;h<2;h++){
- const g=new THREE.Group();scene.add(g);
- const palm=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),jointMatHand);palm.scale.set(.075,.105,.027);g.add(palm);
- const joints=[],bones=[];
- for(let i=0;i<21;i++){const j=new THREE.Mesh(new THREE.SphereGeometry(i===0?.024:.018,14,12),jointMatHand);g.add(j);joints.push(j)}
- handLinks.forEach(([a,b])=>{const bone=new THREE.Mesh(new THREE.CylinderGeometry(.014,.019,1,12,1),boneMatHand);g.add(bone);bones.push(bone)});
- handViz.push({g,palm,joints,bones});
+$('start').onclick=async()=>{await requestFullscreen();await enableGyro();$('menu').classList.add('hidden');$('fullscreenBtn').classList.remove('hidden');resize()};
+startRemote();
+
+function makeKey(){return String(Math.floor(100000+Math.random()*900000))}
+function startRemote(){
+ if(!window.Peer){status.textContent='Erro: serviço de conexão indisponível.';return}
+ const key=makeKey();$('pairKey').textContent=key;
+ try{
+  remotePeer=new Peer('gore-'+key);
+  remotePeer.on('open',()=>{status.textContent='Aguardando o celular-controle. Chave: '+key});
+  remotePeer.on('connection',conn=>{
+   if(remoteConn&&remoteConn.open)remoteConn.close();
+   remoteConn=conn;
+   conn.on('open',()=>{status.textContent='Controle conectado com sucesso!'});
+   conn.on('data',data=>{
+    if(!data||data.type!=='controller')return;
+    remoteMove=data.movement||'stop';
+    const step=.045;
+    const forward=new THREE.Vector3(0,0,-1).applyQuaternion(rig.quaternion);forward.y=0;forward.normalize();
+    const right=new THREE.Vector3(1,0,0).applyQuaternion(rig.quaternion);right.y=0;right.normalize();
+    if(remoteMove==='forward')rig.position.addScaledVector(forward,step);
+    if(remoteMove==='back')rig.position.addScaledVector(forward,-step);
+    if(remoteMove==='left')rig.position.addScaledVector(right,-step);
+    if(remoteMove==='right')rig.position.addScaledVector(right,step);
+   });
+   conn.on('close',()=>{status.textContent='Controle desconectado. Chave: '+key});
+  });
+  remotePeer.on('error',e=>{status.textContent='Erro na conexão do controle: '+e.type});
+ }catch(e){status.textContent='Erro ao iniciar conexão: '+e.message}
 }
-function mapHandPoint(lm){const depth=1.05+THREE.MathUtils.clamp(-lm.z*.45,-.15,.35);const halfH=Math.tan(THREE.MathUtils.degToRad(camCenter.fov/2))*depth;const halfW=halfH*camCenter.aspect;const local=new THREE.Vector3((lm.x-.5)*2*halfW,(.5-lm.y)*2*halfH,-depth);return camCenter.localToWorld(local)}
-function updateHandViz(lm,index){
- const v=handViz[index];v.g.visible=true;const pts=lm.map(mapHandPoint);
- v.palm.position.copy(pts[0]).add(pts[5]).add(pts[9]).add(pts[13]).add(pts[17]).multiplyScalar(.2);
- const across=pts[5].clone().sub(pts[17]);const down=pts[0].clone().sub(pts[9]);
- v.palm.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),across.clone().normalize());
- v.palm.scale.set(Math.max(.055,across.length()*.56),Math.max(.07,down.length()*.62),.027);
- pts.forEach((p,i)=>v.joints[i].position.copy(p));
- handLinks.forEach(([a,b],i)=>{const A=pts[a],B=pts[b],d=B.clone().sub(A),m=v.bones[i];m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());m.scale.set(1,d.length(),1)});
-}
-function onResults(res){const list=res.multiHandLandmarks||[];handViz.forEach((v,i)=>v.g.visible=!!list[i]);if(!list.length){grip=null;walkGesture=false;return}
-list.forEach((lm,i)=>updateHandViz(lm,i));
-const lm=list[0],closed=closedFist(lm),walking=twoFingersTogether(lm),handPos=mapHandPoint(lm[9]);walkGesture=walking;if(walking&&!closed){const forward=new THREE.Vector3(0,0,-1).applyQuaternion(rig.quaternion);forward.y=0;forward.normalize();rig.position.addScaledVector(forward,.035)}
-if(closed&&!grip){let candidate=null,best=.48;for(const part of parts){const wp=part.getWorldPosition(new THREE.Vector3());const d=wp.distanceTo(handPos);if(d<best){best=d;candidate=part}}if(candidate){grip=candidate;gripLast=handPos.clone();gripOrigin=handPos.clone();status.textContent='Agarrando: '+grip.name}}
-if(grip&&closed){const delta=handPos.clone().sub(gripLast);const worldNow=grip.getWorldPosition(new THREE.Vector3()).add(delta);grip.position.copy(body.worldToLocal(worldNow));if(delta.length()>.012)spray(grip.getWorldPosition(new THREE.Vector3()),2);if(handPos.distanceTo(gripOrigin)>.38){const worldPos=grip.getWorldPosition(new THREE.Vector3());scene.attach(grip);spray(worldPos,42);status.textContent='Membro removido!';grip=null}else{gripLast.copy(handPos)}}
-if(grip&&!closed){spray(grip.getWorldPosition(new THREE.Vector3()),12);status.textContent='Soltou '+grip.name;grip=null}
-if(!grip)status.textContent='Mãos detectadas em 3D. Feche o punho perto de uma parte do boneco.'}
-async function startHands(){try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Error('Abra o jogo pelo endereço HTTPS do GitHub Pages.');const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}}});video.srcObject=stream;await video.play();tracker=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands/'+f});tracker.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.7,minTrackingConfidence:.65});tracker.onResults(onResults);tracking=true;status.textContent='Câmera traseira ativa. Mãos devem ficar inteiras no enquadramento.';const process=async()=>{if(!tracking)return;try{if(video.readyState>=2)await tracker.send({image:video})}catch(e){status.textContent='Erro no processamento das mãos: '+e.message}requestAnimationFrame(process)};process()}catch(e){status.textContent='Hand tracking falhou: '+e.message}}
-$('hands').onclick=startHands;$('trackingBtn').onclick=startHands;
 let normalMode=false;$('fullscreenBtn').onclick=async()=>{normalMode=!normalMode;$('stage').classList.toggle('normal',normalMode);$('fullscreenBtn').textContent=normalMode?'VOLTAR ÀS DUAS LENTES':'TELA CHEIA / LENTES';try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(document.fullscreenElement&&document.exitFullscreen)await document.exitFullscreen()}catch(e){status.textContent='Tela cheia não disponível neste navegador.'}resize()};
 function resize(){renderers.forEach(r=>r.setSize(512,512,false));normalRenderer.setSize(innerWidth,innerHeight);camCenter.aspect=innerWidth/innerHeight;camCenter.updateProjectionMatrix();camL.aspect=1;camR.aspect=1;camL.updateProjectionMatrix();camR.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 let prev=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev)/1000,.04);prev=now;drops.children.forEach(d=>{d.position.addScaledVector(d.userData.v,dt);d.userData.v.y-=3*dt;d.userData.life-=dt;if(d.userData.life<=0)drops.remove(d)});renderers[0].render(scene,camL);renderers[1].render(scene,camR);if(normalMode)normalRenderer.render(scene,camCenter)}requestAnimationFrame(animate);
