@@ -87,7 +87,7 @@ floorPool(-.25,-2.2,.95,.65);floorPool(.52,-2.85,.72,.48);floorPool(-.8,-1.65,.4
 function bodyStain(x,y,z,s){const m=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),stainMat);m.position.set(x,y,z);m.scale.set(s,s*.72,.012);body.add(m)}
 bodyStain(-.22,1.55,-.205,.16);bodyStain(.19,1.28,-.19,.12);bodyStain(.55,1.18,-.04,.10);bodyStain(-.57,1.15,-.02,.09);
 function spray(pos,n=14){for(let i=0;i<n;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.012+Math.random()*.028,8,7),bloodMat);d.position.copy(pos);d.userData.v=new THREE.Vector3((Math.random()-.5)*2.6,Math.random()*2.6,(Math.random()-.5)*1.8);d.userData.life=1.4+Math.random()*1.2;drops.add(d)}}
-let gyroOn=false,remotePeer=null,remoteConn=null,remoteMove='stop';
+let gyroOn=false,remotePeer=null,remoteConn=null,remoteMove='stop',remoteOrientation=null,remoteHand=null,remotePullUntil=0;
 const q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),q0=new THREE.Quaternion(),sensorQ=new THREE.Quaternion(),euler=new THREE.Euler(),zee=new THREE.Vector3(0,0,1);
 function screenAngle(){return (screen.orientation&&screen.orientation.angle||window.orientation||0)*Math.PI/180}
 function deviceOrientation(e){if(e.alpha==null||e.beta==null||e.gamma==null)return;euler.set(THREE.MathUtils.degToRad(e.beta),THREE.MathUtils.degToRad(e.alpha),-THREE.MathUtils.degToRad(e.gamma),'YXZ');sensorQ.setFromEuler(euler);q0.setFromAxisAngle(zee,-screenAngle());rig.quaternion.copy(sensorQ).multiply(q1).multiply(q0)}
@@ -97,7 +97,7 @@ async function enableGyro(){try{if(typeof DeviceOrientationEvent!=='undefined'&&
 $('start').onclick=async()=>{await requestFullscreen();await enableGyro();$('menu').classList.add('hidden');$('fullscreenBtn').classList.remove('hidden');resize()};
 startRemote();
 
-function makeKey(){return String(Math.floor(100000+Math.random()*900000))}
+const table=new THREE.Group();table.position.set(-.95,0,-1.75);scene.add(table);const wood=new THREE.MeshStandardMaterial({color:0x332522,roughness:.82});const top=new THREE.Mesh(new THREE.BoxGeometry(.85,.09,.55),wood);top.position.y=.78;table.add(top);for(const x of [-.36,.36]){for(const z of [-.21,.21]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.07,.76,.07),wood);leg.position.set(x,.38,z);table.add(leg)}}const propMat=new THREE.MeshStandardMaterial({color:0x59636a,metalness:.72,roughness:.3});const prop1=new THREE.Mesh(new THREE.BoxGeometry(.34,.055,.09),propMat);prop1.position.set(-.12,.86,0);table.add(prop1);const prop2=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.25,16),propMat);prop2.rotation.z=Math.PI/2;prop2.position.set(.23,.87,.08);table.add(prop2);remoteHand=new THREE.Group();rig.add(remoteHand);remoteHand.position.set(.32,-.18,-.72);remoteHand.visible=false;const gloveMat=new THREE.MeshStandardMaterial({color:0xc49a83,roughness:.75});const palm=new THREE.Mesh(new THREE.SphereGeometry(.09,18,14),gloveMat);palm.scale.set(1,.72,.48);remoteHand.add(palm);for(let i=0;i<4;i++){const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.09,4,8),gloveMat);finger.position.set(-.055+i*.037,-.105,-.015);finger.rotation.x=-.2;remoteHand.add(finger)}const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.022,.075,4,8),gloveMat);thumb.position.set(.105,-.04,.015);thumb.rotation.z=-.9;remoteHand.add(thumb);function makeKey(){return String(Math.floor(100000+Math.random()*900000))}
 function startRemote(){
  if(!window.Peer){status.textContent='Erro: serviço de conexão indisponível.';return}
  const key=makeKey();$('pairKey').textContent=key;
@@ -110,14 +110,14 @@ function startRemote(){
    conn.on('open',()=>{status.textContent='Controle conectado com sucesso!'});
    conn.on('data',data=>{
     if(!data||data.type!=='controller')return;
-    remoteMove=data.movement||'stop';
+    remoteMove=data.movement||'stop';if(data.orientation)remoteOrientation=data.orientation;if(data.action==='hand_show'&&remoteHand){remoteHand.visible=true;remoteHand.scale.setScalar(1)}if(data.action==='hand_pull'&&remoteHand){remoteHand.visible=true;remotePullUntil=performance.now()+420;remoteHand.scale.set(1.18,.82,1.22);spray(new THREE.Vector3(-.25,1.35,-2.1),10)}
     const step=.045;
     const forward=new THREE.Vector3(0,0,-1).applyQuaternion(rig.quaternion);forward.y=0;forward.normalize();
     const right=new THREE.Vector3(1,0,0).applyQuaternion(rig.quaternion);right.y=0;right.normalize();
     if(remoteMove==='forward')rig.position.addScaledVector(forward,step);
     if(remoteMove==='back')rig.position.addScaledVector(forward,-step);
     if(remoteMove==='left')rig.position.addScaledVector(right,-step);
-    if(remoteMove==='right')rig.position.addScaledVector(right,step);
+    if(remoteMove==='right')rig.position.addScaledVector(right,step);if(remoteOrientation){const yaw=THREE.MathUtils.degToRad(remoteOrientation.alpha||0);const pitch=THREE.MathUtils.degToRad(THREE.MathUtils.clamp((remoteOrientation.beta||0)-45,-55,55));rig.rotation.order='YXZ';rig.rotation.y=-yaw;rig.rotation.x=pitch;}
    });
    conn.on('close',()=>{status.textContent='Controle desconectado. Chave: '+key});
   });
@@ -126,6 +126,6 @@ function startRemote(){
 }
 let normalMode=false;$('fullscreenBtn').onclick=async()=>{normalMode=!normalMode;$('stage').classList.toggle('normal',normalMode);$('fullscreenBtn').textContent=normalMode?'VOLTAR ÀS DUAS LENTES':'TELA CHEIA / LENTES';try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(document.fullscreenElement&&document.exitFullscreen)await document.exitFullscreen()}catch(e){status.textContent='Tela cheia não disponível neste navegador.'}resize()};
 function resize(){renderers.forEach(r=>r.setSize(512,512,false));normalRenderer.setSize(innerWidth,innerHeight);camCenter.aspect=innerWidth/innerHeight;camCenter.updateProjectionMatrix();camL.aspect=1;camR.aspect=1;camL.updateProjectionMatrix();camR.updateProjectionMatrix()}addEventListener('resize',resize);resize();
-let prev=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev)/1000,.04);prev=now;drops.children.forEach(d=>{d.position.addScaledVector(d.userData.v,dt);d.userData.v.y-=3*dt;d.userData.life-=dt;if(d.userData.life<=0)drops.remove(d)});renderers[0].render(scene,camL);renderers[1].render(scene,camR);if(normalMode)normalRenderer.render(scene,camCenter)}requestAnimationFrame(animate);
+let prev=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev)/1000,.04);prev=now;if(remoteHand&&remoteHand.visible&&remotePullUntil&&now>remotePullUntil){remoteHand.scale.lerp(new THREE.Vector3(1,1,1),.22);if(remoteHand.scale.distanceTo(new THREE.Vector3(1,1,1))<.025){remoteHand.visible=false;remotePullUntil=0}}drops.children.forEach(d=>{d.position.addScaledVector(d.userData.v,dt);d.userData.v.y-=3*dt;d.userData.life-=dt;if(d.userData.life<=0)drops.remove(d)});renderers[0].render(scene,camL);renderers[1].render(scene,camR);if(normalMode)normalRenderer.render(scene,camCenter)}requestAnimationFrame(animate);
 })();
 </script></body></html>
