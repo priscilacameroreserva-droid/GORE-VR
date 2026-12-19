@@ -61,6 +61,11 @@ function makeFoot(side,x){ell(body,'pé '+side,[x,.095,-.005],[.105,.085,.19],sk
 makeFoot('esquerdo',-.21);makeFoot('direito',.21);
 const eyeMat=new THREE.MeshStandardMaterial({color:0x171314,roughness:.3}),browMat=new THREE.MeshStandardMaterial({color:0x4a3029,roughness:.9});ell(body,'olho esquerdo',[-.085,2.17,-.207],[.032,.022,.015],eyeMat);ell(body,'olho direito',[.085,2.17,-.207],[.032,.022,.015],eyeMat);ell(body,'sobrancelha esquerda',[-.085,2.215,-.205],[.052,.012,.018],browMat);ell(body,'sobrancelha direita',[.085,2.215,-.205],[.052,.012,.018],browMat);ell(body,'nariz',[0,2.105,-.235],[.045,.065,.045],skinLight);ell(body,'narina esquerda',[-.022,2.075,-.269],[.009,.007,.006],eyeMat);ell(body,'narina direita',[.022,2.075,-.269],[.009,.007,.006],eyeMat);ell(body,'boca',[0,2.015,-.224],[.06,.014,.012],eyeMat);ell(body,'lábio inferior',[0,1.998,-.222],[.045,.009,.01],skinLight);
 const bloodMat=new THREE.MeshStandardMaterial({color:0x870b16,roughness:.35});const drops=new THREE.Group();scene.add(drops);
+const stainMat=new THREE.MeshStandardMaterial({color:0x210609,roughness:.88,transparent:true,opacity:.94,side:THREE.DoubleSide});
+function floorPool(x,z,sx,sz){const pool=new THREE.Group();pool.position.set(x,-.055,z);for(let i=0;i<7;i++){const a=new THREE.Mesh(new THREE.CircleGeometry(1,28),stainMat);a.rotation.x=-Math.PI/2;a.position.set((Math.random()-.5)*sx*.65,.002+i*.0002,(Math.random()-.5)*sz*.65);a.scale.set(sx*(.25+Math.random()*.35),sz*(.25+Math.random()*.35),1);pool.add(a)}scene.add(pool)}
+floorPool(-.25,-2.2,.95,.65);floorPool(.52,-2.85,.72,.48);floorPool(-.8,-1.65,.48,.34);
+function bodyStain(x,y,z,s){const m=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),stainMat);m.position.set(x,y,z);m.scale.set(s,s*.72,.012);body.add(m)}
+bodyStain(-.22,1.55,-.205,.16);bodyStain(.19,1.28,-.19,.12);bodyStain(.55,1.18,-.04,.10);bodyStain(-.57,1.15,-.02,.09);
 function spray(pos,n=14){for(let i=0;i<n;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.012+Math.random()*.028,8,7),bloodMat);d.position.copy(pos);d.userData.v=new THREE.Vector3((Math.random()-.5)*2.6,Math.random()*2.6,(Math.random()-.5)*1.8);d.userData.life=1.4+Math.random()*1.2;drops.add(d)}}
 let tracker=null,tracking=false,grip=null,gripLast=null,gripOrigin=null,gyroOn=false,walkGesture=false;
 const q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),q0=new THREE.Quaternion(),sensorQ=new THREE.Quaternion(),euler=new THREE.Euler(),zee=new THREE.Vector3(0,0,1);
@@ -74,9 +79,25 @@ function twoFingersTogether(lm){const dx=lm[8].x-lm[12].x,dy=lm[8].y-lm[12].y;re
 function closedFist(lm){let n=0;[[8,6],[12,10],[16,14],[20,18]].forEach(([a,b])=>{if(lm[a].y>lm[b].y)n++});return n>=3}
 const jointMatHand=new THREE.MeshStandardMaterial({color:0xc99a82,roughness:.72}),boneMatHand=new THREE.MeshStandardMaterial({color:0xb98772,roughness:.75});
 const handViz=[];
-for(let h=0;h<2;h++){const g=new THREE.Group();scene.add(g);const dots=[],bones=[];for(let i=0;i<21;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.032,12,10),jointMatHand);g.add(m);dots.push(m)}const links=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];links.forEach(()=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.018,.021,1,9),boneMatHand);g.add(b);bones.push(b)});handViz.push({g,dots,bones,links})}
+const handLinks=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+for(let h=0;h<2;h++){
+ const g=new THREE.Group();scene.add(g);
+ const palm=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),jointMatHand);palm.scale.set(.075,.105,.027);g.add(palm);
+ const joints=[],bones=[];
+ for(let i=0;i<21;i++){const j=new THREE.Mesh(new THREE.SphereGeometry(i===0?.024:.018,14,12),jointMatHand);g.add(j);joints.push(j)}
+ handLinks.forEach(([a,b])=>{const bone=new THREE.Mesh(new THREE.CylinderGeometry(.014,.019,1,12,1),boneMatHand);g.add(bone);bones.push(bone)});
+ handViz.push({g,palm,joints,bones});
+}
 function mapHandPoint(lm){const depth=1.05+THREE.MathUtils.clamp(-lm.z*.45,-.15,.35);const halfH=Math.tan(THREE.MathUtils.degToRad(camCenter.fov/2))*depth;const halfW=halfH*camCenter.aspect;const local=new THREE.Vector3((lm.x-.5)*2*halfW,(.5-lm.y)*2*halfH,-depth);return camCenter.localToWorld(local)}
-function updateHandViz(lm,index){const v=handViz[index];v.g.visible=true;const pts=lm.map(mapHandPoint);pts.forEach((p,i)=>v.dots[i].position.copy(p));v.links.forEach(([a,b],i)=>{const A=pts[a],B=pts[b],d=B.clone().sub(A);const m=v.bones[i];m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());m.scale.set(1,d.length(),1)})}
+function updateHandViz(lm,index){
+ const v=handViz[index];v.g.visible=true;const pts=lm.map(mapHandPoint);
+ v.palm.position.copy(pts[0]).add(pts[5]).add(pts[9]).add(pts[13]).add(pts[17]).multiplyScalar(.2);
+ const across=pts[5].clone().sub(pts[17]);const down=pts[0].clone().sub(pts[9]);
+ v.palm.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),across.clone().normalize());
+ v.palm.scale.set(Math.max(.055,across.length()*.56),Math.max(.07,down.length()*.62),.027);
+ pts.forEach((p,i)=>v.joints[i].position.copy(p));
+ handLinks.forEach(([a,b],i)=>{const A=pts[a],B=pts[b],d=B.clone().sub(A),m=v.bones[i];m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());m.scale.set(1,d.length(),1)});
+}
 function onResults(res){const list=res.multiHandLandmarks||[];handViz.forEach((v,i)=>v.g.visible=!!list[i]);if(!list.length){grip=null;walkGesture=false;return}
 list.forEach((lm,i)=>updateHandViz(lm,i));
 const lm=list[0],closed=closedFist(lm),walking=twoFingersTogether(lm),handPos=mapHandPoint(lm[9]);walkGesture=walking;if(walking&&!closed){const forward=new THREE.Vector3(0,0,-1).applyQuaternion(rig.quaternion);forward.y=0;forward.normalize();rig.position.addScaledVector(forward,.035)}
