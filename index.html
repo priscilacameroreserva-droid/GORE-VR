@@ -55,7 +55,27 @@ parts.push(capsule(body,'coxa esquerda',[-.17,.72,0],[-.2,.4,0],.145,.12,skin));
 parts.push(capsule(body,'canela esquerda',[-.2,.4,0],[-.21,.12,-.015],.105,.075,skin));
 parts.push(capsule(body,'coxa direita',[.17,.72,0],[.2,.4,0],.145,.12,skin));
 parts.push(capsule(body,'canela direita',[.2,.4,0],[.21,.12,-.015],.105,.075,skin));
-function makeHand(side,x){const hand=ell(body,'palma da mão '+side,[x,.79,-.055],[.09,.105,.045],skin);const dir=x<0?-1:1;const lengths=[.105,.14,.135,.115];for(let f=0;f<4;f++){const fx=x+dir*((f-1.5)*.043);const baseY=.77;const len=lengths[f];capsule(body,'dedo '+(f+1)+' '+side,[fx,baseY,-.06],[fx+dir*(f-1.5)*.008,baseY-len,-.065],.018,.014,skin);ell(body,'ponta do dedo '+(f+1)+' '+side,[fx+dir*(f-1.5)*.008,baseY-len,-.065],[.016,.022,.016],skinLight)}const thumbX=x+dir*.105;capsule(body,'polegar '+side,[x+dir*.055,.83,-.05],[thumbX,.75,-.075],.025,.019,skin);ell(body,'ponta do polegar '+side,[thumbX,.75,-.075],[.02,.025,.018],skinLight)}
+function makeHand(side,x){
+ const dir=x<0?-1:1;
+ ell(body,'palma anatômica '+side,[x,.79,-.055],[.092,.112,.047],skin);
+ const lengths=[.125,.16,.15,.125],spread=[-.065,-.022,.022,.065];
+ for(let f=0;f<4;f++){
+  const fx=x+dir*spread[f],baseY=.755,len=lengths[f],curl=[.006,.012,.018,.025][f];
+  const p0=[fx,baseY,-.065],p1=[fx+dir*curl,baseY-len*.34,-.075],p2=[fx+dir*curl*1.4,baseY-len*.68,-.078],p3=[fx+dir*curl*1.6,baseY-len,-.075];
+  capsule(body,'falange proximal '+(f+1)+' '+side,p0,p1,.021,.018,skin);
+  capsule(body,'falange média '+(f+1)+' '+side,p1,p2,.018,.015,skin);
+  capsule(body,'falange distal '+(f+1)+' '+side,p2,p3,.015,.012,skinLight);
+  [p1,p2].forEach((p,j)=>ell(body,'junta '+(j+1)+' dedo '+(f+1)+' '+side,p,[.018,.019,.017],skin));
+  ell(body,'polpa dedo '+(f+1)+' '+side,p3,[.015,.022,.016],skinLight);
+  const nail=ell(body,'unha '+(f+1)+' '+side,[p3[0],p3[1]-.002,p3[2]-.014],[.010,.014,.004],new THREE.MeshStandardMaterial({color:0xd5b5a7,roughness:.42}));
+ }
+ const t0=[x+dir*.055,.835,-.055],t1=[x+dir*.095,.80,-.065],t2=[x+dir*.125,.755,-.078];
+ capsule(body,'polegar proximal '+side,t0,t1,.027,.023,skin);
+ ell(body,'junta polegar '+side,t1,[.023,.024,.021],skin);
+ capsule(body,'polegar distal '+side,t1,t2,.022,.016,skinLight);
+ ell(body,'polpa polegar '+side,t2,[.019,.023,.018],skinLight);
+ ell(body,'unha polegar '+side,[t2[0],t2[1],t2[2]-.015],[.012,.015,.004],new THREE.MeshStandardMaterial({color:0xd5b5a7,roughness:.42}));
+}
 makeHand('esquerda',-.66);makeHand('direita',.66);
 function makeFoot(side,x){ell(body,'pé '+side,[x,.095,-.005],[.105,.085,.19],skin);for(let t=0;t<5;t++){const tx=x+(t-2)*.036;const len=.105-(Math.abs(t-2)*.014);ell(body,'dedo do pé '+(t+1)+' '+side,[tx,.07,-.155],[.022,.032,len],skinLight)}}
 makeFoot('esquerdo',-.21);makeFoot('direito',.21);
