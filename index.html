@@ -31,27 +31,35 @@ const normalRenderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'hi
 for(const id of ['eyeL','eyeR']){const r=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});r.setPixelRatio(Math.min(devicePixelRatio,1.4));r.setSize(512,512,false);r.outputColorSpace=THREE.SRGBColorSpace;$(id).appendChild(r.domElement);renderers.push(r)}
 // Manequim com volumes anatômicos simplificados e roupa
 const body=new THREE.Group();body.position.set(0,0,-2.35);body.scale.setScalar(1.12);scene.add(body);
-const skin=new THREE.MeshStandardMaterial({color:0x9a7770,roughness:.86}),shirt=new THREE.MeshStandardMaterial({color:0x303b40,roughness:.92}),pants=new THREE.MeshStandardMaterial({color:0x171e22,roughness:.95}),jointMat=new THREE.MeshStandardMaterial({color:0x80615b,roughness:.9});
-function ell(parent,name,pos,scale,material){const m=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),material);m.name=name;m.position.set(...pos);m.scale.set(...scale);parent.add(m);return m}
-function capsule(parent,name,a,b,rTop,rBottom,material){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),v=B.clone().sub(A),m=new THREE.Mesh(new THREE.CylinderGeometry(rTop,rBottom,v.length(),18,1),material);m.name=name;m.position.copy(A.add(B).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());parent.add(m);return m}
+const skin=new THREE.MeshStandardMaterial({color:0xb78675,roughness:.78}),skinLight=new THREE.MeshStandardMaterial({color:0xc79784,roughness:.76}),shirt=new THREE.MeshStandardMaterial({color:0x303b40,roughness:.92}),pants=new THREE.MeshStandardMaterial({color:0x171e22,roughness:.95}),jointMat=new THREE.MeshStandardMaterial({color:0x986d61,roughness:.85});
+function ell(parent,name,pos,scale,material){const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),material);m.name=name;m.position.set(...pos);m.scale.set(...scale);parent.add(m);return m}
+function capsule(parent,name,a,b,rTop,rBottom,material){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),v=B.clone().sub(A),m=new THREE.Mesh(new THREE.CylinderGeometry(rTop,rBottom,v.length(),20,1),material);m.name=name;m.position.copy(A.add(B).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());parent.add(m);return m}
 const parts=[];
-parts.push(ell(body,'cabeça',[0,2.12,0],[.25,.31,.23],skin));
+parts.push(ell(body,'cabeça',[0,2.12,0],[.255,.315,.235],skin));
+ell(body,'mandíbula',[0,1.99,-.025],[.205,.16,.205],skin);
 ell(body,'orelha esquerda',[-.25,2.12,0],[.055,.09,.05],skin);ell(body,'orelha direita',[.25,2.12,0],[.055,.09,.05],skin);
-ell(body,'pescoço',[0,1.78,0],[.105,.16,.11],skin);
-parts.push(ell(body,'peito',[0,1.48,0],[.39,.43,.22],shirt));
-ell(body,'abdômen',[0,1.08,0],[.3,.31,.19],shirt);ell(body,'quadril',[0,.82,0],[.32,.2,.2],pants);
-parts.push(capsule(body,'braço esquerdo',[-.36,1.68,0],[-.57,1.18,-.015],.115,.085,skin));
-parts.push(capsule(body,'antebraço esquerdo',[-.57,1.18,-.015],[-.66,.82,-.05],.085,.065,skin));
-parts.push(capsule(body,'braço direito',[.36,1.68,0],[.57,1.18,-.015],.115,.085,skin));
-parts.push(capsule(body,'antebraço direito',[.57,1.18,-.015],[.66,.82,-.05],.085,.065,skin));
-parts.push(capsule(body,'coxa esquerda',[-.17,.78,0],[-.2,.4,0],.14,.12,pants));
-parts.push(capsule(body,'canela esquerda',[-.2,.4,0],[-.21,.08,-.015],.105,.075,pants));
-parts.push(capsule(body,'coxa direita',[.17,.78,0],[.2,.4,0],.14,.12,pants));
-parts.push(capsule(body,'canela direita',[.2,.4,0],[.21,.08,-.015],.105,.075,pants));
-ell(body,'mão esquerda',[-.66,.78,-.05],[.085,.12,.06],skin);ell(body,'mão direita',[.66,.78,-.05],[.085,.12,.06],skin);
-ell(body,'sapato esquerdo',[-.22,.04,.08],[.13,.07,.22],pants);ell(body,'sapato direito',[.22,.04,.08],[.13,.07,.22],pants);
-const eyeMat=new THREE.MeshStandardMaterial({color:0x171314,roughness:.3});ell(body,'olho esquerdo',[-.085,2.17,-.207],[.027,.018,.012],eyeMat);ell(body,'olho direito',[.085,2.17,-.207],[.027,.018,.012],eyeMat);
-const mouth=ell(body,'boca',[0,2.02,-.216],[.055,.012,.012],eyeMat);
+ell(body,'pescoço',[0,1.78,0],[.115,.17,.12],skin);
+parts.push(ell(body,'tronco',[0,1.39,0],[.385,.52,.225],skin));
+ell(body,'ombro esquerdo',[-.37,1.68,0],[.16,.17,.17],skin);ell(body,'ombro direito',[.37,1.68,0],[.16,.17,.17],skin);
+ell(body,'peitoral esquerdo',[-.19,1.52,-.09],[.19,.22,.14],skinLight);ell(body,'peitoral direito',[.19,1.52,-.09],[.19,.22,.14],skinLight);
+ell(body,'abdômen superior',[0,1.17,-.025],[.28,.22,.18],skin);
+for(let row=0;row<3;row++){ell(body,'músculo abdominal '+row,[-.105,1.18-row*.105,-.18],[.085,.045,.025],skinLight);ell(body,'músculo abdominal '+row,[.105,1.18-row*.105,-.18],[.085,.045,.025],skinLight)}
+ell(body,'quadril',[0,.83,0],[.34,.22,.21],skin);
+ell(body,'shorts',[0,.76,.015],[.345,.19,.215],pants);
+ell(body,'glúteo esquerdo',[-.16,.79,.16],[.17,.19,.09],pants);ell(body,'glúteo direito',[.16,.79,.16],[.17,.19,.09],pants);
+parts.push(capsule(body,'braço esquerdo',[-.39,1.62,0],[-.57,1.2,-.015],.12,.085,skin));
+parts.push(capsule(body,'antebraço esquerdo',[-.57,1.2,-.015],[-.66,.84,-.05],.085,.062,skin));
+parts.push(capsule(body,'braço direito',[.39,1.62,0],[.57,1.2,-.015],.12,.085,skin));
+parts.push(capsule(body,'antebraço direito',[.57,1.2,-.015],[.66,.84,-.05],.085,.062,skin));
+parts.push(capsule(body,'coxa esquerda',[-.17,.72,0],[-.2,.4,0],.145,.12,skin));
+parts.push(capsule(body,'canela esquerda',[-.2,.4,0],[-.21,.12,-.015],.105,.075,skin));
+parts.push(capsule(body,'coxa direita',[.17,.72,0],[.2,.4,0],.145,.12,skin));
+parts.push(capsule(body,'canela direita',[.2,.4,0],[.21,.12,-.015],.105,.075,skin));
+function makeHand(side,x){const hand=ell(body,'palma da mão '+side,[x,.79,-.055],[.09,.105,.045],skin);const dir=x<0?-1:1;const lengths=[.105,.14,.135,.115];for(let f=0;f<4;f++){const fx=x+dir*((f-1.5)*.043);const baseY=.77;const len=lengths[f];capsule(body,'dedo '+(f+1)+' '+side,[fx,baseY,-.06],[fx+dir*(f-1.5)*.008,baseY-len,-.065],.018,.014,skin);ell(body,'ponta do dedo '+(f+1)+' '+side,[fx+dir*(f-1.5)*.008,baseY-len,-.065],[.016,.022,.016],skinLight)}const thumbX=x+dir*.105;capsule(body,'polegar '+side,[x+dir*.055,.83,-.05],[thumbX,.75,-.075],.025,.019,skin);ell(body,'ponta do polegar '+side,[thumbX,.75,-.075],[.02,.025,.018],skinLight)}
+makeHand('esquerda',-.66);makeHand('direita',.66);
+function makeFoot(side,x){ell(body,'pé '+side,[x,.095,-.005],[.105,.085,.19],skin);for(let t=0;t<5;t++){const tx=x+(t-2)*.036;const len=.105-(Math.abs(t-2)*.014);ell(body,'dedo do pé '+(t+1)+' '+side,[tx,.07,-.155],[.022,.032,len],skinLight)}}
+makeFoot('esquerdo',-.21);makeFoot('direito',.21);
+const eyeMat=new THREE.MeshStandardMaterial({color:0x171314,roughness:.3}),browMat=new THREE.MeshStandardMaterial({color:0x4a3029,roughness:.9});ell(body,'olho esquerdo',[-.085,2.17,-.207],[.032,.022,.015],eyeMat);ell(body,'olho direito',[.085,2.17,-.207],[.032,.022,.015],eyeMat);ell(body,'sobrancelha esquerda',[-.085,2.215,-.205],[.052,.012,.018],browMat);ell(body,'sobrancelha direita',[.085,2.215,-.205],[.052,.012,.018],browMat);ell(body,'nariz',[0,2.105,-.235],[.045,.065,.045],skinLight);ell(body,'narina esquerda',[-.022,2.075,-.269],[.009,.007,.006],eyeMat);ell(body,'narina direita',[.022,2.075,-.269],[.009,.007,.006],eyeMat);ell(body,'boca',[0,2.015,-.224],[.06,.014,.012],eyeMat);ell(body,'lábio inferior',[0,1.998,-.222],[.045,.009,.01],skinLight);
 const bloodMat=new THREE.MeshStandardMaterial({color:0x870b16,roughness:.35});const drops=new THREE.Group();scene.add(drops);
 function spray(pos,n=14){for(let i=0;i<n;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.012+Math.random()*.028,8,7),bloodMat);d.position.copy(pos);d.userData.v=new THREE.Vector3((Math.random()-.5)*2.6,Math.random()*2.6,(Math.random()-.5)*1.8);d.userData.life=1.4+Math.random()*1.2;drops.add(d)}}
 let tracker=null,tracking=false,grip=null,gripLast=null,gripOrigin=null,gyroOn=false,walkGesture=false;
